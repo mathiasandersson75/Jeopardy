@@ -131,10 +131,9 @@
     <!-- TOPPBAR: Titel och Kontrollknappar -->
     <header class="w-full max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3 mb-3 bg-slate-900/80 border-2 border-blue-500/50 rounded-2xl p-3 shadow-2xl">
         <div class="flex items-center gap-3">
-            <span class="text-4xl sm:text-5xl">🚀</span>
+            <span id="game-icon" class="text-4xl sm:text-5xl">🚀</span>
             <div>
                 <h1 id="game-title" class="gameshow-font text-3xl sm:text-4xl md:text-5xl gold-text leading-none">RYMD-JEOPARDY</h1>
-                <p class="text-xs sm:text-sm text-blue-200 font-semibold tracking-wider uppercase">Årskurs 6 • Lgr22 Begreppsträning</p>
             </div>
         </div>
 
@@ -243,6 +242,22 @@
             <!-- Innehåll (Scrollbart) -->
             <div class="p-4 sm:p-6 overflow-y-auto flex-grow space-y-6">
                 
+                <!-- Sparade spelplaner (Bibliotek) -->
+                <div class="bg-slate-800/80 p-4 rounded-2xl border border-blue-500/40 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h3 class="text-sm sm:text-base font-extrabold text-yellow-400 uppercase tracking-wide">📚 Mina sparade spelplaner</h3>
+                            <p class="text-xs text-slate-300">Spara nuvarande spelplan för att kunna ladda och spela den igen senare.</p>
+                        </div>
+                        <button type="button" onclick="saveAsNewBoard()" class="bg-emerald-600 hover:bg-emerald-500 border border-emerald-300 text-white font-bold py-2 px-4 rounded-xl text-sm shadow active:scale-95 transition">
+                            ➕ Spara som ny spelplan
+                        </button>
+                    </div>
+                    <div id="saved-boards-list" class="flex flex-wrap gap-2">
+                        <!-- Sparade spelplaner genereras dynamiskt -->
+                    </div>
+                </div>
+
                 <!-- Grundinställningar (Titel & Lagnamn) -->
                 <div class="bg-slate-800/80 p-4 rounded-2xl border border-slate-700 space-y-4">
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
@@ -363,28 +378,117 @@
         let activeCell = null;
         let soundEnabled = true;
 
-        // Enkla syntetiserade gameshow-ljud
+        // Ämnesteman för automatisk ikon och matchande lagnamn
+        const SUBJECT_THEMES = [
+            {
+                keywords: ['rymd', 'planet', 'sol', 'universum', 'stjärn', 'astronomi', 'galax', 'måne'],
+                icon: '🚀',
+                teams: ["Apollo 🚀", "Voyager 🛰️", "Orion ✨", "Saturnus 🪐", "Kometen ☄️", "Nova 🌟"]
+            },
+            {
+                keywords: ['matte', 'matematik', 'tal', 'geometri', 'räkn', 'bråk', 'algebra', 'ekvation', 'siff'],
+                icon: '🔢',
+                teams: ["Plus +", "Minus −", "Pythagoras 📐", "Kvadraten ⬛", "Pi π", "Diamanten 💎"]
+            },
+            {
+                keywords: ['histori', 'viking', 'krig', 'forntid', 'medeltid', 'kung', 'antik', 'historia'],
+                icon: '🏛️',
+                teams: ["Vikingarna ⚔️", "Faraonerna 🏺", "Riddarna 🛡️", "Upptäckarna 🧭", "Kejsarna 👑", "Kronan 🏰"]
+            },
+            {
+                keywords: ['geografi', 'land', 'länder', 'värld', 'karta', 'huvudstad', 'sverige', 'europa', 'flod'],
+                icon: '🌍',
+                teams: ["Kompassen 🧭", "Atlas 🌍", "Glidern ✈️", "Äventyrarna 🗺️", "Polstjärnan ⭐", "Ekvatorn ☀️"]
+            },
+            {
+                keywords: ['biologi', 'djur', 'natur', 'kropp', 'växt', 'skog', 'ekologi', 'hav', 'cell'],
+                icon: '🌿',
+                teams: ["Ekorrarna 🐿️", "Örnarna 🦅", "Vargarna 🐺", "Delfinerna 🐬", "Löven 🍃", "Ekarna 🌳"]
+            },
+            {
+                keywords: ['kemi', 'atom', 'molekyl', 'syra', 'bas', 'labb', 'grundämne', 'reaktion'],
+                icon: '🧪',
+                teams: ["Atomerna ⚛️", "Molekylerna 🧪", "Elektronerna ⚡", "Alkemisterna ⚗️", "Isotoperna 🔬", "Katalysatorn 💥"]
+            },
+            {
+                keywords: ['fysik', 'kraft', 'el', 'energi', 'ljus', 'ljud', 'magnet', 'rörelse'],
+                icon: '⚡',
+                teams: ["Newton 🍎", "Tesla ⚡", "Magneterna 🧲", "Lasern 🔦", "Volt 🔋", "Kraften 💪"]
+            },
+            {
+                keywords: ['engelsk', 'english', 'glosor', 'språk', 'verb', 'tyska', 'spanska', 'franska'],
+                icon: '🇬🇧',
+                teams: ["The Lions 🦁", "Eagles 🦅", "Stars ⭐", "Dragons 🐉", "Knights 🛡️", "Rockets 🚀"]
+            },
+            {
+                keywords: ['svensk', 'bok', 'läs', 'grammatik', 'ord', 'saga', 'litteratur', 'författare'],
+                icon: '📚',
+                teams: ["Berättarna 📖", "Poeterna ✍️", "Deckarna 🔍", "Bokmalarna 📚", "Sagohjältarna 🦸", "Rimmarna 🎭"]
+            },
+            {
+                keywords: ['musik', 'låt', 'instrument', 'noter', 'sång', 'rock', 'pop', 'melodi'],
+                icon: '🎵',
+                teams: ["Rockstjärnorna 🎸", "Noterna 🎵", "Beatet 🥁", "Trubadurerna 🎤", "Vinylerna 💿", "Symfonin 🎻"]
+            },
+            {
+                keywords: ['idrott', 'sport', 'fotboll', 'hälsa', 'träna', 'spring', 'boll', 'os'],
+                icon: '🏆',
+                teams: ["Mästarna 🏆", "Spurterna 🏃", "Stjärnorna ⭐", "Atleterna 💪", "Vinnarna 🥇", "Bollarna ⚽"]
+            },
+            {
+                keywords: ['bild', 'konst', 'måla', 'färg', 'design', 'rita', 'skulptur'],
+                icon: '🎨',
+                teams: ["Penslarna 🖌️", "Paletten 🎨", "Skisserna ✏️", "Regnbågen 🌈", "Skulptörerna 🗿", "Galleriet 🖼️"]
+            },
+            {
+                keywords: ['teknik', 'data', 'kod', 'robot', 'dator', 'uppfinning', 'programmering'],
+                icon: '🤖',
+                teams: ["Robotarna 🤖", "Kodarna 💻", "Uppfinnarna 💡", "Kretsarna 🔌", "Cyber 🚀", "Chippen 📟"]
+            },
+            {
+                keywords: ['samhäll', 'politik', 'demokrati', 'lag', 'pengar', 'ekonomi', 'so'],
+                icon: '⚖️',
+                teams: ["Riksdagen 🏛️", "Rättvisan ⚖️", "Framtiden 🌟", "Samhället 🏘️", "Valutan 💰", "Rösten 📣"]
+            },
+            {
+                keywords: ['religion', 'gud', 'kyrka', 'mytologi', 'tro', 'bibel'],
+                icon: '🕊️',
+                teams: ["Ljusen 🕯️", "Duva 🕊️", "Visheten 📜", "Harmoni ☯️", "Stjärnan ✨", "Templet 🛕"]
+            }
+        ];
+
+        const DEFAULT_THEME = {
+            icon: '🎯',
+            teams: ["Lag Blå 🔵", "Lag Röd 🔴", "Lag Grön 🟢", "Lag Gul 🟡", "Lag Lila 🟣", "Lag Orange 🟠"]
+        };
+
+        function detectThemeFromTitle(title) {
+            const lower = (title || '').toLowerCase();
+            for (const theme of SUBJECT_THEMES) {
+                if (theme.keywords.some(kw => lower.includes(kw))) {
+                    return theme;
+                }
+            }
+            return DEFAULT_THEME;
+        }
+
         function playSound(type) {
-            if (!soundEnabled) return;
+            if (!soundEnabled || typeof Tone === 'undefined') return;
             try {
-                if (Tone.context.state !== 'running') Tone.start();
-                const synth = new Tone.PolySynth(Tone.Synth).toDestination();
-                
+                if (Tone.context.state !== 'running') {
+                    Tone.start();
+                }
+                const synth = new Tone.Synth().toDestination();
                 if (type === 'open') {
-                    // Dramatiskt gameshow-plong när man öppnar en fråga
-                    synth.triggerAttackRelease(["C4", "E4", "G4"], "0.25");
+                    synth.triggerAttackRelease('C5', '8n');
                 } else if (type === 'reveal') {
-                    // Svaret avslöjas
-                    synth.triggerAttackRelease(["G4", "C5"], "0.3");
+                    synth.triggerAttackRelease('E5', '8n');
+                    setTimeout(() => synth.triggerAttackRelease('G5', '8n'), 100);
                 } else if (type === 'score') {
-                    // Poäng-fanfar
-                    const now = Tone.now();
-                    synth.triggerAttackRelease("C5", "0.1", now);
-                    synth.triggerAttackRelease("E5", "0.1", now + 0.1);
-                    synth.triggerAttackRelease("G5", "0.25", now + 0.2);
+                    synth.triggerAttackRelease('G5', '16n');
+                    setTimeout(() => synth.triggerAttackRelease('C6', '8n'), 80);
                 } else if (type === 'minus') {
-                    // Nedåtton för minuspoäng
-                    synth.triggerAttackRelease(["Eb3", "D3"], "0.2");
+                    synth.triggerAttackRelease('C3', '8n');
                 }
             } catch (e) {
                 console.log("Ljud kunde inte spelas:", e);
@@ -417,10 +521,107 @@
         }
 
         /* ==============================================================
+           BIBLIOTEK FÖR SPARADE SPELPLANER (localStorage)
+           ============================================================== */
+        function loadSavedBoards() {
+            const raw = localStorage.getItem('rymd_jeopardy_saved_boards_v1');
+            if (raw) {
+                try {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed)) return parsed;
+                } catch (e) {}
+            }
+            return [];
+        }
+
+        function persistSavedBoards(boards) {
+            localStorage.setItem('rymd_jeopardy_saved_boards_v1', JSON.stringify(boards));
+        }
+
+        function renderSavedBoards() {
+            const container = document.getElementById('saved-boards-list');
+            if (!container) return;
+            const boards = loadSavedBoards();
+            container.innerHTML = '';
+
+            if (boards.length === 0) {
+                container.innerHTML = `<span class="text-xs text-slate-400 italic">Inga egna spelplaner sparade ännu. Skriv en titel och tryck på "Spara som ny spelplan"!</span>`;
+                return;
+            }
+
+            boards.forEach((b, idx) => {
+                const chip = document.createElement('div');
+                chip.className = 'flex items-center gap-1 bg-slate-900 border border-blue-400/50 rounded-xl px-2 py-1.5 shadow';
+                chip.innerHTML = `
+                    <button type="button" onclick="loadBoardByIndex(${idx})" class="flex items-center gap-1.5 text-sm font-bold text-white hover:text-yellow-300 px-1 transition">
+                        <span>${b.icon || '🎯'}</span>
+                        <span>${b.title}</span>
+                    </button>
+                    <button type="button" onclick="deleteSavedBoard(${idx})" title="Ta bort spelplan" class="text-red-400 hover:text-red-300 font-bold text-xs px-1.5 py-0.5 rounded-lg hover:bg-red-950/60 transition">✕</button>
+                `;
+                container.appendChild(chip);
+            });
+        }
+
+        function collectEditorDataToCurrent() {
+            gameData.title = document.getElementById('edit-title').value.trim() || "JEOPARDY";
+            gameData.icon = detectThemeFromTitle(gameData.title).icon;
+            gameData.teams = tempTeams.map((t, idx) => ({
+                name: (t.name || '').trim() || `Lag ${idx + 1}`,
+                score: t.score || 0
+            }));
+            gameData.categories.forEach((cat, cIdx) => {
+                cat.name = document.getElementById(`cat-name-${cIdx}`).value.trim() || `Kategori ${cIdx + 1}`;
+                cat.questions.forEach((qObj, qIdx) => {
+                    qObj.q = document.getElementById(`q-text-${cIdx}-${qIdx}`).value.trim();
+                    qObj.a = document.getElementById(`a-text-${cIdx}-${qIdx}`).value.trim();
+                });
+            });
+        }
+
+        function saveAsNewBoard() {
+            collectEditorDataToCurrent();
+            saveGameData();
+            const boards = loadSavedBoards();
+            const boardCopy = JSON.parse(JSON.stringify(gameData));
+            // Nollställ poäng i den sparade mallen så den är redo för nya matcher
+            boardCopy.teams.forEach(t => t.score = 0);
+
+            const existingIdx = boards.findIndex(b => b.title.toLowerCase() === boardCopy.title.toLowerCase());
+            if (existingIdx >= 0) {
+                boards[existingIdx] = boardCopy;
+            } else {
+                boards.push(boardCopy);
+            }
+            persistSavedBoards(boards);
+            renderSavedBoards();
+            playSound('score');
+        }
+
+        function loadBoardByIndex(idx) {
+            const boards = loadSavedBoards();
+            if (!boards[idx]) return;
+            gameData = JSON.parse(JSON.stringify(boards[idx]));
+            answeredCells.clear();
+            saveGameData();
+            openEditor();
+            renderBoard();
+        }
+
+        function deleteSavedBoard(idx) {
+            const boards = loadSavedBoards();
+            boards.splice(idx, 1);
+            persistSavedBoards(boards);
+            renderSavedBoards();
+        }
+
+        /* ==============================================================
            RENDERA SPELPLAN & POÄNGTAVLA
            ============================================================== */
         function renderBoard() {
             document.getElementById('game-title').textContent = gameData.title;
+            const theme = detectThemeFromTitle(gameData.title);
+            document.getElementById('game-icon').textContent = gameData.icon || theme.icon;
             const grid = document.getElementById('board-grid');
             grid.innerHTML = '';
 
@@ -593,7 +794,9 @@
         }
 
         function setEditorTeamCount(count) {
-            const defaultNames = ["Apollo 🚀", "Voyager 🛰️", "Orion ✨", "Saturnus 🪐", "Kometen ☄️", "Nova 🌟"];
+            const titleVal = document.getElementById('edit-title')?.value || gameData.title;
+            const theme = detectThemeFromTitle(titleVal);
+            const defaultNames = theme.teams;
             while (tempTeams.length < count) {
                 const nextIdx = tempTeams.length;
                 tempTeams.push({
@@ -608,9 +811,21 @@
         }
 
         function openEditor() {
-            document.getElementById('edit-title').value = gameData.title;
+            const titleInput = document.getElementById('edit-title');
+            titleInput.value = gameData.title;
+
+            // Uppdatera lagnamn automatiskt när man ändrar ämne/titel i redigeraren
+            titleInput.oninput = () => {
+                const newTheme = detectThemeFromTitle(titleInput.value);
+                tempTeams.forEach((team, idx) => {
+                    team.name = newTheme.teams[idx] || `Lag ${idx + 1}`;
+                });
+                renderEditorTeamControls();
+            };
+
             tempTeams = gameData.teams.map(t => ({ ...t }));
             renderEditorTeamControls();
+            renderSavedBoards();
 
             const catContainer = document.getElementById('editor-categories');
             catContainer.innerHTML = '';
@@ -655,23 +870,7 @@
         }
 
         function saveAndCloseEditor() {
-            gameData.title = document.getElementById('edit-title').value.trim() || "JEOPARDY";
-            
-            // Spara valda lag (behåll poäng och rensa tomma namn)
-            gameData.teams = tempTeams.map((t, idx) => ({
-                name: (t.name || '').trim() || `Lag ${idx + 1}`,
-                score: t.score || 0
-            }));
-
-            // Uppdatera kategorier & frågor
-            gameData.categories.forEach((cat, cIdx) => {
-                cat.name = document.getElementById(`cat-name-${cIdx}`).value.trim() || `Kategori ${cIdx + 1}`;
-                cat.questions.forEach((qObj, qIdx) => {
-                    qObj.q = document.getElementById(`q-text-${cIdx}-${qIdx}`).value.trim();
-                    qObj.a = document.getElementById(`a-text-${cIdx}-${qIdx}`).value.trim();
-                });
-            });
-
+            collectEditorDataToCurrent();
             saveGameData();
             document.getElementById('editor-modal').classList.add('hidden');
             document.getElementById('editor-modal').classList.remove('flex');
